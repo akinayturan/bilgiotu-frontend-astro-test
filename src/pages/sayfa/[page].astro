@@ -1,0 +1,39 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import PostCard from '../../components/PostCard.astro';
+import Pagination from '../../components/Pagination.astro';
+import { allPosts } from '../../lib/api';
+import { PER_PAGE } from '../../lib/config';
+import { canonicalUrl } from '../../lib/seo';
+
+export async function getStaticPaths() {
+  const total = (await allPosts()).length;
+  const pageCount = Math.ceil(total / PER_PAGE);
+  // Page 1 is the homepage (/), so paginate from 2 onwards.
+  const paths = [];
+  for (let page = 2; page <= pageCount; page++) {
+    paths.push({ params: { page: String(page) } });
+  }
+  return paths;
+}
+
+const page = Number(Astro.params.page);
+const posts = (await allPosts()).slice((page - 1) * PER_PAGE, page * PER_PAGE);
+const total = (await allPosts()).length;
+const pageCount = Math.ceil(total / PER_PAGE);
+---
+
+<Layout
+  title={`Sayfa ${page} — Bilgiotu`}
+  description={`Bilgiotu yazı arşivi, ${page}. sayfa.`}
+  canonical={canonicalUrl(`/sayfa/${page}/`)}
+>
+  <h1 class="page-title">Arşiv — Sayfa {page}</h1>
+  <p class="page-subtitle">Tüm yazılar ({total} kayıtlı).</p>
+
+  <ul class="post-list">
+    {posts.map((post) => <PostCard post={post} />)}
+  </ul>
+
+  <Pagination currentPage={page} {pageCount} basePath="/" />
+</Layout>

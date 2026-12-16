@@ -1,0 +1,116 @@
+---
+import Layout from '../layouts/Layout.astro';
+import { allPosts, pages } from '../lib/api';
+import type { PageDto, PostDto } from '../lib/types';
+import {
+  canonicalUrl,
+  featuredImageUrl,
+  formatDate,
+  renderContent,
+  seoFor,
+} from '../lib/seo';
+import { SITE_URL } from '../lib/config';
+
+type ContentEntry =
+  | { type: 'page'; data: PageDto }
+  | { type: 'post'; data: PostDto };
+
+export async function getStaticPaths() {
+  const [pageItems, postItems] = await Promise.all([pages(), allPosts()]);
+  const entries: ContentEntry[] = [
+    ...pageItems.map((data) => ({ type: 'page' as const, data })),
+    ...postItems.map((data) => ({ type: 'post' as const, data })),
+  ];
+
+  // The importer guarantees that posts and pages share one unique slug
+  // namespace; a duplicate here would silently shadow content, so fail loud.
+  const seen = new Set<string>();
+  const paths: { params: { slug: string }; props: ContentEntry }[] = [];
+  for (const entry of entries) {
+    const slug = entry.data.slug;
+    if (seen.has(slug)) {
+      throw new Error(`Çift içerik yolu: "/${slug}/" hem yazım hem sayfa olarak üretilemiyor.`);
+    }
+    seen.add(slug);
+    paths.push({ params: { slug }, props: entry });
+  }
+  return paths;
+}
+
+const { type, data } = Astro.props;
+const seo = seoFor(data);
+const title = seo.title ?? data.titleTr ?? data.slug;
+const fallbackDescription =
+  type === 'post'
+    ? ((data as PostDto).subtitleTr ?? '')
+    : '';
+const description = seo.description ?? fallbackDescription ?? null;
+const image = featuredImageUrl(data);
+const robots = seo.robots;
+const canonical = canonicalUrl(`/${data.slug}/`);
+
+const jsonLd = type === 'post'
+  ? {
+      '@context': 'https://schema.org',
+      '@type': 'Article',
+      headline: title,
+      description: description ?? undefined,
+      inLanguage: 'tr',
+      datePublished: data.publishedAt ?? undefined,
+      dateModified: data.updatedAt ?? undefined,
+      image: image ?? undefined,
+      mainEntityOfPage: { '@type': 'WebPage', '@id': canonical },
+      publisher: { '@type': 'Organization', name: 'Bilgiotu', url: SITE_URL },
+    }
+  : null;
+
+const bodyHtml = renderContent(data.contentTr);
+const modifiedLabel =
+  data.updatedAt && data.publishedAt &&
+  new Date(data.updatedAt).getTime() - new Date(data.publishedAt).getTime() > 86_400_000
+    ? formatDate(data.updatedAt)
+    : null;
+---
+
+<Layout
+  title={`${title} — Bilgiotu`}
+  {description}
+  {canonical}
+  {robots}
+  ogImage={image}
+  ogType="article"
+  {jsonLd}
+>
+  <article class="article">
+    <header>
+      <h1>{data.titleTr ?? data.slug}</h1>
+      <div class="meta">
+        {data.publishedAt && <time datetime={data.publishedAt}>{formatDate(data.publishedAt)}</time>}
+        {modifiedLabel && <span>Güncelleme: {modifiedLabel}</span>}
+        {type === 'post' && (data as PostDto).categories.map((category) => (
+          <a href={`/kategori/${category.slug}/`}>{category.titleTr ?? category.slug}</a>
+        ))}
+      </div>
+      {type === 'post' && (data as PostDto).subtitleTr && (
+        <p class="lead">{(data as PostDto).subtitleTr}</p>
+      )}
+      {image && (
+        <div class="hero-image">
+          <img src={image} alt={data.titleTr ?? ''} fetchpriority="high" decoding="async" />
+        </div>
+      )}
+    </header>
+
+    <div class="article-body" set:html={bodyHtml} />
+
+    {type === 'post' && (data as PostDto).tags.length > 0 && (
+      <footer class="terms">
+        <div class="chips">
+          {(data as PostDto).tags.map((tag) => (
+            <a class="chip" rel="tag" href={`/etiket/${tag.slug}/`}>#{tag.name}</a>
+          ))}
+        </div>
+      </footer>
+    )}
+  </article>
+</Layout>

@@ -1,0 +1,41 @@
+---
+import Layout from '../../../../layouts/Layout.astro';
+import PostCard from '../../../../components/PostCard.astro';
+import Pagination from '../../../../components/Pagination.astro';
+import { fetchPosts, tagList } from '../../../../lib/api';
+import { PER_PAGE } from '../../../../lib/config';
+import { canonicalUrl } from '../../../../lib/seo';
+import type { PublicTagDto } from '../../../../lib/types';
+
+export async function getStaticPaths() {
+  const tags = await tagList();
+  const paths: { params: { slug: string; page: string }; props: { tag: PublicTagDto } }[] = [];
+  for (const tag of tags) {
+    if (tag.publishedPostCount <= PER_PAGE) continue;
+    const pageCount = Math.ceil(tag.publishedPostCount / PER_PAGE);
+    for (let page = 2; page <= pageCount; page++) {
+      paths.push({ params: { slug: tag.slug, page: String(page) }, props: { tag } });
+    }
+  }
+  return paths;
+}
+
+const tag = Astro.props.tag;
+const page = Number(Astro.params.page);
+const result = await fetchPosts({ tag: tag.slug, itemPerPage: PER_PAGE, page });
+---
+
+<Layout
+  title={`#${tag.name} — Sayfa ${page} — Bilgiotu`}
+  description={`#${tag.name} etiketli yazılar, ${page}. sayfa.`}
+  canonical={canonicalUrl(`/etiket/${tag.slug}/sayfa/${page}/`)}
+  robots="noindex,follow"
+>
+  <h1 class="page-title">#{tag.name} — Sayfa {page}</h1>
+
+  <ul class="post-list">
+    {result.data.map((post) => <PostCard post={post} />)}
+  </ul>
+
+  <Pagination currentPage={page} pageCount={result.pageCount} basePath={`/etiket/${tag.slug}/`} />
+</Layout>

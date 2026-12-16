@@ -1,0 +1,36 @@
+---
+import type { PostDto } from '../lib/types';
+import { featuredImageUrl, formatDate, plainText } from '../lib/seo';
+
+interface Props {
+  post: PostDto;
+}
+
+const { post } = Astro.props;
+const url = `/${post.slug}/`;
+const title = post.titleTr ?? post.slug;
+const image = featuredImageUrl(post);
+const summary = post.subtitleTr ?? plainText(post.contentTr, 180);
+---
+
+<li class="post-card">
+  {
+    image && (
+      <a class="thumb" href={url} tabindex="-1" aria-hidden="true">
+        <img src={image} alt="" loading="lazy" decoding="async" />
+      </a>
+    )
+  }
+  <div class="body">
+    <h3>
+      <a href={url}>{title}</a>
+    </h3>
+    {summary && <p>{summary}</p>}
+    <div class="meta">
+      {post.publishedAt && <time datetime={post.publishedAt}>{formatDate(post.publishedAt)}</time>}
+      {post.categories.slice(0, 2).map((category) => (
+        <a href={`/kategori/${category.slug}/`}>{category.titleTr ?? category.slug}</a>
+      ))}
+    </div>
+  </div>
+</li>

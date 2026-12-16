@@ -1,0 +1,27 @@
+---
+import Layout from '../layouts/Layout.astro';
+import PostCard from '../components/PostCard.astro';
+import Pagination from '../components/Pagination.astro';
+import { allPosts } from '../lib/api';
+import { PER_PAGE } from '../lib/config';
+import { canonicalUrl } from '../lib/seo';
+
+const posts = (await allPosts()).slice(0, PER_PAGE);
+const total = (await allPosts()).length;
+const pageCount = Math.ceil(total / PER_PAGE);
+---
+
+<Layout
+  title="Bilgiotu — Teknoloji, Yazılım ve Yaşam Rehberi"
+  description="Bilgiotu: teknoloji, yazılım, internet ve günlük yaşam üzerine pratik rehberler, incelemeler ve ipuçları."
+  canonical={canonicalUrl('/')}
+>
+  <h1 class="page-title">Son Yazılar</h1>
+  <p class="page-subtitle">Teknolojiden günlük yaşama, güncel rehberler ve incelemeler.</p>
+
+  <ul class="post-list">
+    {posts.map((post) => <PostCard post={post} />)}
+  </ul>
+
+  <Pagination currentPage={1} {pageCount} basePath="/" />
+</Layout>

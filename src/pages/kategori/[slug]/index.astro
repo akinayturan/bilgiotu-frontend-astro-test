@@ -1,0 +1,37 @@
+---
+import Layout from '../../../layouts/Layout.astro';
+import PostCard from '../../../components/PostCard.astro';
+import Pagination from '../../../components/Pagination.astro';
+import { categoryList, fetchPosts } from '../../../lib/api';
+import { PER_PAGE } from '../../../lib/config';
+import { canonicalUrl } from '../../../lib/seo';
+import type { PublicCategoryDto } from '../../../lib/types';
+
+export async function getStaticPaths() {
+  const categories = await categoryList();
+  return categories
+    .filter((category) => category.publishedPostCount > 0)
+    .map((category) => ({ params: { slug: category.slug }, props: { category } }));
+}
+
+const category = Astro.props.category as PublicCategoryDto;
+const result = await fetchPosts({ category: category.slug, itemPerPage: PER_PAGE, page: 1 });
+const title = category.titleTr ?? category.slug;
+---
+
+<Layout
+  title={`${title} Yazıları — Bilgiotu`}
+  description={category.description ?? `${title} kategorisinde ${category.publishedPostCount} yazı yayımlandı.`}
+  canonical={canonicalUrl(`/kategori/${category.slug}/`)}
+>
+  <h1 class="page-title">{title}</h1>
+  <p class="page-subtitle">
+    Bu kategoride <span class="count-note">{category.publishedPostCount} yazı</span> yayımlandı.
+  </p>
+
+  <ul class="post-list">
+    {result.data.map((post) => <PostCard post={post} />)}
+  </ul>
+
+  <Pagination currentPage={result.currentPage} pageCount={result.pageCount} basePath={`/kategori/${category.slug}/`} />
+</Layout>

@@ -1,0 +1,89 @@
+---
+import '../styles/global.css';
+import { SITE_URL } from '../lib/config';
+import { categoryList } from '../lib/api';
+import type { PublicCategoryDto } from '../lib/types';
+
+interface Props {
+  title: string;
+  description?: string | null;
+  canonical: string;
+  robots?: string | null;
+  ogImage?: string | null;
+  ogType?: 'website' | 'article';
+  /** Optional JSON-LD object rendered in <head>. */
+  jsonLd?: object | null;
+}
+
+const {
+  title,
+  description = 'Bilgiotu — teknoloji, yazılım, internet ve günlük yaşam üzerine rehberler.',
+  canonical,
+  robots = null,
+  ogImage = null,
+  ogType = 'website',
+  jsonLd = null,
+} = Astro.props;
+
+const year = new Date().getFullYear();
+const navCategories: PublicCategoryDto[] = (await categoryList())
+  .filter((category) => category.publishedPostCount > 0 && !category.parentSlug)
+  .sort((a, b) => b.publishedPostCount - a.publishedPostCount || (a.titleTr ?? a.slug).localeCompare(b.titleTr ?? b.slug, 'tr'))
+  .slice(0, 5);
+---
+
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description ?? ''} />
+    <link rel="canonical" href={canonical} />
+    {robots && <meta name="robots" content={robots} />}
+    <meta property="og:site_name" content="Bilgiotu" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description ?? ''} />
+    <meta property="og:type" content={ogType} />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:locale" content="tr_TR" />
+    {ogImage && <meta property="og:image" content={ogImage} />}
+    <meta name="twitter:card" content={ogImage ? 'summary_large_image' : 'summary'} />
+    <link rel="alternate" type="application/rss+xml" title="Bilgiotu RSS Beslemesi" href={`${SITE_URL}/rss.xml`} />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    {jsonLd && <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />}
+    <slot name="head" />
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="inner">
+        <div class="bar">
+          <a class="brand" href="/">Bilgiotu<span class="dot">.</span></a>
+          <span class="tagline">bilgi · rehber · günlük</span>
+          <nav class="site-nav" aria-label="Ana menü">
+            {navCategories.map((category) => (
+              <a href={`/kategori/${category.slug}/`}>{category.titleTr ?? category.slug}</a>
+            ))}
+            <a href="/arama/">Arama</a>
+            <a href="/iletisim/">İletişim</a>
+          </nav>
+        </div>
+      </div>
+    </header>
+
+    <main class="site-main">
+      <slot />
+    </main>
+
+    <footer class="site-footer">
+      <div class="inner">
+        <span>© {year} Bilgiotu — Tüm hakları saklıdır.</span>
+        <span>
+          <a href="/kullanim-kosullari-ve-gizlilik-politikasi/">Kullanım Koşulları ve Gizlilik Politikası</a>
+          · <a href="/rss.xml">RSS</a>
+          · <a href="/sitemap.xml">Site Haritası</a>
+        </span>
+      </div>
+    </footer>
+  </body>
+</html>

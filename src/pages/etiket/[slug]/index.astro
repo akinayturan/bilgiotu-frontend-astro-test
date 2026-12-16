@@ -1,0 +1,37 @@
+---
+import Layout from '../../../layouts/Layout.astro';
+import PostCard from '../../../components/PostCard.astro';
+import Pagination from '../../../components/Pagination.astro';
+import { fetchPosts, tagList } from '../../../lib/api';
+import { PER_PAGE } from '../../../lib/config';
+import { canonicalUrl } from '../../../lib/seo';
+import type { PublicTagDto } from '../../../lib/types';
+
+export async function getStaticPaths() {
+  const tags = await tagList();
+  return tags
+    .filter((tag) => tag.publishedPostCount > 0)
+    .map((tag) => ({ params: { slug: tag.slug }, props: { tag } }));
+}
+
+const tag = Astro.props.tag as PublicTagDto;
+const result = await fetchPosts({ tag: tag.slug, itemPerPage: PER_PAGE, page: 1 });
+---
+
+<Layout
+  title={`#${tag.name} Etiketli Yazılar — Bilgiotu`}
+  description={`#${tag.name} etiketiyle yayımlanan ${tag.publishedPostCount} yazı.`}
+  canonical={canonicalUrl(`/etiket/${tag.slug}/`)}
+  robots="noindex,follow"
+>
+  <h1 class="page-title">#{tag.name}</h1>
+  <p class="page-subtitle">
+    Bu etiketle <span class="count-note">{tag.publishedPostCount} yazı</span> yayımlandı.
+  </p>
+
+  <ul class="post-list">
+    {result.data.map((post) => <PostCard post={post} />)}
+  </ul>
+
+  <Pagination currentPage={result.currentPage} pageCount={result.pageCount} basePath={`/etiket/${tag.slug}/`} />
+</Layout>
