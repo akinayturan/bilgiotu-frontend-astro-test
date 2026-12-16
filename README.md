@@ -52,14 +52,16 @@ server {
 
     # WordPress permalink convention with trailing slashes.
     location / {
-        try_files $uri $uri/ /404.html =404;   # preserve the HTTP 404 status
+        try_files $uri $uri/ =404;
     }
+    error_page 404 /404.html;
+    location = /404.html { internal; }
 
     # Legacy media paths. Proxy to the old host until files are moved
     # or copy them to /srv/bilgiotu/uploads and serve them directly.
     location /wp-content/uploads/ {
         # temporary legacy hosting dependency
-        proxy_pass https://legacy-bilgiotu.example/;   # replace with the actual legacy host
+        proxy_pass https://legacy-bilgiotu.example;   # preserve the original request path
         proxy_set_header Host legacy-bilgiotu.example;
         proxy_cache_valid 200 7d;
     }
@@ -77,13 +79,23 @@ server {
 }
 ```
 
-A failed build removes `dist/`. Keep the live release in a separate directory. The following example assumes the shell exits on errors and that `/srv/bilgiotu/new` is an inactive release directory.
+A failed build can remove `dist/`. GitHub Actions keeps the live release in a separate directory.
+
+## GitHub Actions releases
+
+`npm test` builds against a local fixture API and checks representative routes, canonical URLs, feeds, sitemap exclusions, and build failure when content is unavailable. The workflow runs that test on pull requests, pushes to `main`, and version tags.
+
+Before enabling production deployment, register and import Bilgiotu on the production API. Configure Nginx and TLS on the target and give the deployment user write access to `/srv/bilgiotu`. Keep persistent media outside the releases directory.
+
+Set repository variables `BILGIOTU_API_ORIGIN`, `BILGIOTU_PUBLIC_API_ORIGIN`, `BILGIOTU_DEPLOY_HOST`, and `BILGIOTU_DEPLOY_USER`. Set `BILGIOTU_PUBLIC_MEDIA_ORIGIN` if serving uploads on a separate domain. Configure the `DEPLOY_SSH_KEY` and `DEPLOY_KNOWN_HOSTS` secrets and verify the host key. Set `BILGIOTU_DEPLOY_ENABLED=true` after confirming the production API and target are ready.
+
+Push a tag matching the package version, such as `v0.1.0`. Tags pushed before deployment is enabled run tests only. Once configured, dispatch the workflow against the existing tag using `gh workflow run deploy.yml --ref v0.1.0`.
+
+A successful deployment switches `/srv/bilgiotu/current` to a release under `/srv/bilgiotu/releases/`. To roll back, replace `<previous-release>` with an existing release directory and run on the server:
 
 ```sh
-npm ci && npx astro build            # stop on errors (set -e)
-rsync -a --delete dist/ /srv/bilgiotu/new/
-ln -sfn /srv/bilgiotu/new /srv/bilgiotu/current.new && \
-  mv -Tf /srv/bilgiotu/current.new /srv/bilgiotu/current
+ln -s /srv/bilgiotu/releases/<previous-release> /srv/bilgiotu/.rollback &&
+  mv -Tf /srv/bilgiotu/.rollback /srv/bilgiotu/current
 ```
 
 ## Rebuild after publication
