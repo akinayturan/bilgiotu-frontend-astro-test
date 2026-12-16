@@ -47,7 +47,7 @@ Serve the contents of `dist/` from the publication directory.
 server {
     listen 443 ssl http2;
     server_name bilgiotu.com;
-    root /srv/bilgiotu/current;      # atomic release target (see below)
+    root /home/autopress/bilgiotu-frontend;  # atomic release target
     index index.html;
 
     # WordPress permalink convention with trailing slashes.
@@ -85,17 +85,17 @@ A failed build can remove `dist/`. GitHub Actions keeps the live release in a se
 
 `npm test` builds against a local fixture API and checks representative routes, canonical URLs, feeds, sitemap exclusions, and build failure when content is unavailable. The workflow runs that test on pull requests, pushes to `main`, and version tags.
 
-Before enabling production deployment, register and import Bilgiotu on the production API. Configure Nginx and TLS on the target and give the deployment user write access to `/srv/bilgiotu`. Keep persistent media outside the releases directory.
+Before enabling production deployment, register and import Bilgiotu on the production API. Configure Nginx and TLS on the target and give the deployment user write access to `/home/autopress`. Keep persistent media outside the release directories.
 
 Set repository variables `BILGIOTU_API_ORIGIN`, `BILGIOTU_PUBLIC_API_ORIGIN`, `BILGIOTU_DEPLOY_HOST`, and `BILGIOTU_DEPLOY_USER`. Set `BILGIOTU_PUBLIC_MEDIA_ORIGIN` if serving uploads on a separate domain. Configure the `DEPLOY_SSH_KEY` and `DEPLOY_KNOWN_HOSTS` secrets and verify the host key. Set `BILGIOTU_DEPLOY_ENABLED=true` after confirming the production API and target are ready.
 
 Push a tag matching the package version, such as `v0.1.0`. Tags pushed before deployment is enabled run tests only. Once configured, dispatch the workflow against the existing tag using `gh workflow run deploy.yml --ref v0.1.0`.
 
-A successful deployment switches `/srv/bilgiotu/current` to a release under `/srv/bilgiotu/releases/`. To roll back, replace `<previous-release>` with an existing release directory and run on the server:
+A successful deployment switches `/home/autopress/bilgiotu-frontend` to a versioned `bilgiotu-frontend-v*` directory under `/home/autopress`. To roll back, set `previous_release` to the full path of an existing Bilgiotu release and run on the server:
 
 ```sh
-ln -s /srv/bilgiotu/releases/<previous-release> /srv/bilgiotu/.rollback &&
-  mv -Tf /srv/bilgiotu/.rollback /srv/bilgiotu/current
+ln -s "$previous_release" /home/autopress/.bilgiotu-frontend-rollback &&
+  mv -Tf /home/autopress/.bilgiotu-frontend-rollback /home/autopress/bilgiotu-frontend
 ```
 
 ## Rebuild after publication
@@ -128,3 +128,6 @@ dotnet run --project src/AutoPress.Importer -- import \
 - Some Open Graph and featured images refer to legacy paths that lack attachment records. The affected records omit `og:image`. See `brokenFeatured` in the import report.
 - The `baskent` page retains its source `noindex,follow` metadata and is excluded from the sitemap. Tag archives also use `noindex,follow`.
 - Legacy WordPress attachment-view pages such as `/yazi/resim/` are listed in the import report and have no matching frontend routes.
+- Approved comments are rendered on article pages (threaded replies included, plain text, HTML-escaped by the frontend). New comment submission is disabled by design (`POST /comments` returns 501).
+- The 42 approved comments attached to the `ziyaretci-defteri` PAGE in the export are not imported: comments currently bind to posts only (report field `comments.notImportedUnsupportedParent`). Adding page-comment support is a separate decision if the guestbook should stay alive.
+- The build also fetches `/comments`; an API without the comments endpoint fails the build loudly (an API with zero comments builds normally).

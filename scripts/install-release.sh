@@ -7,10 +7,9 @@ attempt="$3"
 [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
 [[ "$run_id" =~ ^[0-9]+$ && "$attempt" =~ ^[0-9]+$ ]]
 
-root=/srv/bilgiotu
-release="$root/releases/$tag-$run_id-$attempt"
-next="$root/.current-$run_id-$attempt"
-mkdir -p "$root/releases"
+root=/home/autopress
+release="$root/bilgiotu-frontend-$tag-$run_id-$attempt"
+next="$root/.bilgiotu-frontend-$run_id-$attempt"
 mkdir "$release"
 trap 'rm -f -- "$next"' EXIT
 
@@ -21,5 +20,5 @@ done
 chmod -R a+rX "$release"
 
 ln -s "$release" "$next"
-mv -Tf "$next" "$root/current"
+mv -Tf "$next" "$root/bilgiotu-frontend"
 printf 'Activated %s\n' "$release"
