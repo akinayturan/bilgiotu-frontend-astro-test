@@ -17,9 +17,19 @@
   margin: 0 auto 1.5em;
 }
 
-/* Header logosu: tema .custom-logo'yu blok olarak yerleştiriyor; ortala. */
-.branding-logo .custom-logo {
-  margin: 0 auto 6px;
+.site-branding .site-title .brand-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.26em;
+}
+
+.site-branding .brand-link .brand-icon {
+  display: block;
+  flex: none;
+  width: 1em;
+  height: 1em;
+  object-fit: contain;
+  margin: 0;
 }
 
 /* Updated-date note inside the centered entry meta line. */

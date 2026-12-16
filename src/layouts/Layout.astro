@@ -34,6 +34,7 @@ const {
 const year = new Date().getFullYear();
 const pathname = Astro.url.pathname.replace(/\/+$/, '');
 const isHome = pathname === '';
+const BrandHeading = isHome ? 'h1' : 'p';
 
 const bodyClasses = ['wp-theme-minimalistblogger', 'masthead-fixed', bodyClass]
   .filter(Boolean)
@@ -100,26 +101,12 @@ function isCurrent(href: string): boolean {
       <header id="masthead" class="sheader site-header clearfix">
         <div class="content-wrap">
           <div class="site-branding branding-logo">
-            <a class="custom-logo-link" href="/" rel="home">
-              <img
-                src="/logo.png"
-                class="custom-logo logo-image"
-                alt={SITE_NAME}
-                width="56"
-                height="56"
-              />
-            </a>
-            {
-              isHome ? (
-                <h1 class="site-title">
-                  <a href="/" rel="home">{SITE_NAME}</a>
-                </h1>
-              ) : (
-                <p class="site-title">
-                  <a href="/" rel="home">{SITE_NAME}</a>
-                </p>
-              )
-            }
+            <BrandHeading class="site-title">
+              <a class="brand-link" href="/" rel="home">
+                <img src="/logo.png" class="brand-icon" alt="" width="48" height="48" />
+                <span>{SITE_NAME}</span>
+              </a>
+            </BrandHeading>
             <p class="site-description">{SITE_TAGLINE}</p>
           </div>
         </div>
