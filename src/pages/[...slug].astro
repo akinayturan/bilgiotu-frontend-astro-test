@@ -11,7 +11,7 @@ import {
   renderContent,
   seoFor,
 } from '../lib/seo';
-import { SITE_URL } from '../lib/config';
+import { SITE_NAME, SITE_URL } from '../lib/config';
 
 type ContentEntry =
   | { type: 'page'; data: PageDto }
@@ -40,18 +40,19 @@ export async function getStaticPaths() {
 }
 
 const { type, data } = Astro.props;
+const isPost = type === 'post';
+const post = isPost ? (data as PostDto) : null;
+
 const seo = seoFor(data);
 const title = seo.title ?? data.titleTr ?? data.slug;
-const fallbackDescription =
-  type === 'post'
-    ? ((data as PostDto).subtitleTr ?? '')
-    : '';
+const fallbackDescription = isPost ? (post?.subtitleTr ?? '') : '';
 const description = seo.description ?? fallbackDescription ?? null;
 const image = featuredImageUrl(data);
 const robots = seo.robots;
 const canonical = canonicalUrl(`/${data.slug}/`);
+const url = `/${data.slug}/`;
 
-const jsonLd = type === 'post'
+const jsonLd = isPost
   ? {
       '@context': 'https://schema.org',
       '@type': 'Article',
@@ -62,74 +63,236 @@ const jsonLd = type === 'post'
       dateModified: data.updatedAt ?? undefined,
       image: image ?? undefined,
       mainEntityOfPage: { '@type': 'WebPage', '@id': canonical },
-      publisher: { '@type': 'Organization', name: 'Bilgiotu', url: SITE_URL },
+      publisher: { '@type': 'Organization', name: SITE_NAME, url: SITE_URL },
     }
   : null;
 
 const bodyHtml = renderContent(data.contentTr);
-const comments = type === 'post' ? (await commentsByPostId()).get(data.id) ?? [] : [];
+
+// Approved comments are post-only; the API strips HTML and hides contact data.
+const comments = isPost ? (await commentsByPostId()).get(data.id) ?? [] : [];
 const commentTree = buildCommentTree(comments);
-const modifiedLabel =
-  data.updatedAt && data.publishedAt &&
-  new Date(data.updatedAt).getTime() - new Date(data.publishedAt).getTime() > 86_400_000
-    ? formatDate(data.updatedAt)
-    : null;
+const wasUpdated =
+  !!data.updatedAt &&
+  !!data.publishedAt &&
+  new Date(data.updatedAt).getTime() - new Date(data.publishedAt).getTime() > 86_400_000;
+const modifiedLabel = wasUpdated ? formatDate(data.updatedAt) : '';
+
+// Single posts carry previous/next navigation in the theme (.mb_singlepost_nav):
+// "previous" is the older post, "next" the newer one (API order is newest first).
+const all = await allPosts();
+const index = all.findIndex((item) => item.id === data.id);
+const newer = index > 0 ? all[index - 1] : null;
+const older = index >= 0 && index < all.length - 1 ? all[index + 1] : null;
+
+const classes = [
+  'posts-entry',
+  'fbox',
+  `post-${data.id}`,
+  isPost ? 'post' : 'page',
+  isPost ? 'type-post' : 'type-page',
+  'status-publish',
+  'format-standard',
+  image ? 'has-post-thumbnail' : null,
+  'hentry',
+  ...(post?.categories.map((category) => `category-${category.slug}`) ?? []),
+  ...(post?.tags.map((tag) => `tag-${tag.slug}`) ?? []),
+]
+  .filter(Boolean)
+  .join(' ');
 ---
 
 <Layout
-  title={`${title} — Bilgiotu`}
+  title={`${title} — ${SITE_NAME}`}
   {description}
   {canonical}
   {robots}
   ogImage={image}
-  ogType="article"
+  ogType={isPost ? 'article' : 'website'}
   {jsonLd}
+  bodyClass={isPost ? 'single single-post single-format-standard' : 'page'}
 >
-  <article class="article">
-    <header>
-      <h1>{data.titleTr ?? data.slug}</h1>
-      <div class="meta">
-        {data.publishedAt && <time datetime={data.publishedAt}>{formatDate(data.publishedAt)}</time>}
-        {modifiedLabel && <span>Güncelleme: {modifiedLabel}</span>}
-        {type === 'post' && (data as PostDto).categories.map((category) => (
-          <a href={`/kategori/${category.slug}/`}>{category.titleTr ?? category.slug}</a>
-        ))}
-      </div>
-      {type === 'post' && (data as PostDto).subtitleTr && (
-        <p class="lead">{(data as PostDto).subtitleTr}</p>
-      )}
-      {image && (
-        <div class="hero-image">
-          <img src={image} alt={data.titleTr ?? ''} fetchpriority="high" decoding="async" />
+  <article id={`post-${data.id}`} class={classes}>
+    {
+      image && (
+        <div class="featured-thumbnail">
+          {isPost ? (
+            <a href={url} rel="bookmark">
+              <img src={image} alt={data.titleTr ?? ''} fetchpriority="high" decoding="async" />
+            </a>
+          ) : (
+            <img src={image} alt={data.titleTr ?? ''} fetchpriority="high" decoding="async" />
+          )}
         </div>
-      )}
+      )
+    }
+
+    <header class="entry-header">
+      <h1 class="entry-title">{data.titleTr ?? data.slug}</h1>
+      {
+        isPost && data.publishedAt && (
+          <div class="entry-meta">
+            <div class="blog-data-wrapper">
+              <div class="post-data-divider"></div>
+              <div class="post-data-positioning">
+                <div class="post-data-text">
+                  <span class="posted-on">
+                    <a href={url} rel="bookmark">
+                      <time
+                        class={`entry-date published${wasUpdated ? '' : ' updated'}`}
+                        datetime={data.publishedAt}
+                      >
+                        {formatDate(data.publishedAt)}
+                      </time>
+                    </a>
+                  </span>
+                  {modifiedLabel && (
+                    <span class="updated-note">
+                      {' '}— güncelleme{' '}
+                      <time class="updated" datetime={data.updatedAt ?? undefined}>
+                        {modifiedLabel}
+                      </time>
+                    </span>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        )
+      }
     </header>
 
-    <div class="article-body" set:html={bodyHtml} />
+    {post?.subtitleTr && <p class="lead">{post.subtitleTr}</p>}
 
-    {type === 'post' && (data as PostDto).tags.length > 0 && (
-      <footer class="terms">
-        <div class="chips">
-          {(data as PostDto).tags.map((tag) => (
-            <a class="chip" rel="tag" href={`/etiket/${tag.slug}/`}>#{tag.name}</a>
-          ))}
-        </div>
-      </footer>
-    )}
-    {commentTree.length > 0 && (
-    <section class="comments-area" aria-labelledby="comments-heading">
-      <h2 id="comments-heading">Yorumlar ({comments.length})</h2>
-      <CommentThread nodes={commentTree} />
-    </section>
-  )}
+    <div class="entry-content" set:html={bodyHtml} />
+
+    {
+      isPost && post!.tags.length > 0 && (
+        <footer class="entry-footer">
+          <span class="tags-links">
+            {post!.tags.map((tag) => (
+              <a rel="tag" href={`/etiket/${tag.slug}/`}>
+                #{tag.name}
+              </a>
+            ))}
+          </span>
+        </footer>
+      )
+    }
   </article>
-</Layout>
 
-<style>
-  .comments-area { margin-block-start: 2rem; }
-  .comments-area :global(.comment) { margin-block: 1rem; padding-block-start: .75rem; border-block-start: 1px solid currentColor; }
-  .comments-area :global(.comment-head) { display: flex; flex-wrap: wrap; gap: .5rem; align-items: baseline; }
-  .comments-area :global(.comment-author) { font-weight: 700; }
-  .comments-area :global(.comment-body) { overflow-wrap: anywhere; }
-  .comments-area :global(.comment-replies) { margin-inline-start: clamp(.5rem, 2vw, 1.25rem); }
-</style>
+  {
+    isPost && comments.length > 0 && (
+      <section id="comments" class="comments-area">
+        <h2 class="comments-title">Yorumlar ({comments.length})</h2>
+        <CommentThread nodes={commentTree} />
+      </section>
+    )
+  }
+
+  {
+    isPost && (older || newer) && (
+      <div class="mb_singlepost_nav">
+        <nav class="navigation post-navigation" aria-label="Yazılar">
+          <h2 class="screen-reader-text">Yazı gezinmesi</h2>
+          <div class="nav-links">
+            {older && (
+              <div class="nav-previous">
+                <a href={`/${older.slug}/`} rel="prev">
+                  ← {older.titleTr ?? older.slug}
+                </a>
+              </div>
+            )}
+            {newer && (
+              <div class="nav-next">
+                <a href={`/${newer.slug}/`} rel="next">
+                  {newer.titleTr ?? newer.slug} →
+                </a>
+              </div>
+            )}
+          </div>
+        </nav>
+      </div>
+    )
+  }
+
+  <!--
+    Gist embeds: vanilla port of the live site's /_/gist.js (which required
+    jQuery). Replaces <div data-gist="id" [data-gist-file="file"]> with the
+    GitHub gist markup fetched over JSONP, one stylesheet per gist.
+  -->
+  <script>
+    interface GistPayload {
+      stylesheet?: string;
+      div?: string;
+      files?: string[];
+    }
+
+    const gistTargets = Array.from(document.querySelectorAll<HTMLElement>('div[data-gist]'));
+    if (gistTargets.length > 0) {
+      const groups = new Map<string, HTMLElement[]>();
+      for (const target of gistTargets) {
+        const id = target.dataset.gist;
+        if (!id) continue;
+        target.classList.add('loading');
+        const list = groups.get(id) ?? [];
+        list.push(target);
+        groups.set(id, list);
+      }
+
+      const stylesheets = new Set<string>();
+      const loadStylesheet = (href: string) => {
+        if (stylesheets.has(href)) return;
+        stylesheets.add(href);
+        const link = document.createElement('link');
+        link.rel = 'stylesheet';
+        link.href = href;
+        document.head.appendChild(link);
+      };
+
+      const parse = (html: string): HTMLElement | null => {
+        const template = document.createElement('template');
+        template.innerHTML = html.trim();
+        return template.content.firstElementChild as HTMLElement | null;
+      };
+
+      let counter = 0;
+      for (const [id, targets] of groups) {
+        const callback = `__bilgiotuGist${++counter}`;
+        (window as unknown as Record<string, unknown>)[callback] = (data: GistPayload) => {
+          delete (window as unknown as Record<string, unknown>)[callback];
+          if (data.stylesheet) loadStylesheet(data.stylesheet);
+          for (const target of targets) {
+            const wanted = target.dataset.gistFile;
+            let outer: HTMLElement | null = null;
+            if (wanted && data.div) {
+              const source = parse(data.div);
+              const shell = parse(data.div);
+              const index = data.files ? data.files.indexOf(wanted) : -1;
+              const fileNode =
+                index >= 0 && source ? source.querySelectorAll('.gist-file')[index] : null;
+              if (shell) {
+                shell.innerHTML = '';
+                if (fileNode) {
+                  const wrapper = document.createElement('div');
+                  wrapper.className = 'gist-file';
+                  wrapper.innerHTML = fileNode.innerHTML;
+                  shell.appendChild(wrapper);
+                }
+                outer = shell;
+              }
+            } else if (data.div) {
+              outer = parse(data.div);
+            }
+            if (outer) target.replaceWith(outer);
+            else target.classList.remove('loading');
+          }
+        };
+        const script = document.createElement('script');
+        script.src = `https://gist.github.com/${encodeURIComponent(id)}.json?callback=${callback}`;
+        script.async = true;
+        document.body.appendChild(script);
+      }
+    }
+  </script>
+</Layout>

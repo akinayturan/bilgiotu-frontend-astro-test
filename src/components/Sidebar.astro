@@ -1,0 +1,292 @@
+---
+import { allPosts, categoryList, commentsByPostId } from '../lib/api';
+import type { PublicCategoryDto } from '../lib/types';
+
+/**
+ * Mirrors the MinimalistBlogger sidebar (aside#secondary) of the live
+ * bilgiotu.com site, widget for widget and in the same order:
+ * latest posts, categories, recent comments, Sub Network Solutions links,
+ * referral links, the Eski Pano RSS block, other links, the ad/tool snippet
+ * block, and the legal notice.
+ * The live link lists, legal notice, AdSense and sub.fyi snippet are editorial
+ * content transcribed verbatim from the site's WordPress "Bileşenler" widgets.
+ */
+const RECENT_POST_COUNT = 5;
+const RECENT_COMMENT_COUNT = 5;
+const ESKIPANO_RSS_URL = 'https://eskipano.com/rss.xml';
+const ESKIPANO_RSS_COUNT = 10;
+
+interface FeedItem {
+  title: string;
+  url: string;
+}
+
+const SUB_NETWORK_LINKS = [
+  { label: 'Sub Network Solutions', href: 'https://sub.fyi/' },
+  { label: 'Auto Surf', href: 'https://sub.fyi/autosurf/' },
+  { label: 'Link Değişimi', href: 'https://sub.fyi/linkexchange/' },
+  { label: 'Seo Analiz', href: 'https://sub.fyi/seoanalyzer/' },
+  { label: 'Kod Editör', href: 'https://sub.fyi/codeeditor/' },
+  { label: 'Otomatik Backlink', href: 'https://sub.fyi/backlink/' },
+  { label: 'Benim IP Addresim', href: 'https://sub.fyi/myinfo/' },
+  { label: 'Domain Kimindir?', href: 'https://sub.fyi/whois/' },
+  { label: 'Slug Oluşturucu', href: 'https://sub.fyi/sluggenerator/' },
+  { label: 'Text ters çevirici', href: 'https://sub.fyi/text-reverser/' },
+  { label: 'Referrer Gizleme', href: 'https://sub.fyi/hidereferrer/' },
+  { label: 'URL Kısaltma', href: 'https://url.sub.fyi/' },
+];
+
+const OTHER_LINKS = [
+  { label: 'Retro, Tarih ve Vintage Hikayeleri', href: 'https://eskipano.com/2026/03/' },
+  { label: 'camekans', href: 'https://camekans.com/' },
+  { label: 'Kendin Yap Videoları', href: 'https://www.youtube.com/channel/UC-Fde16W3zOuUlgTRRvkbWw' },
+];
+
+const LEGAL_NOTICE =
+  'Bu sitede yer alan bilgi, yorum ve tavsiyeleri yatırım danışmanlığı kapsamında değildir. ' +
+  'Yatırım danışmanlığı hizmeti; aracı kurumlar, portföy yönetim şirketleri, mevduat kabul etmeyen bankalar ile müşteri arasında imzalanacak yatırım danışmanlığı sözleşmesi çerçevesinde sunulmaktadır. ' +
+  'Burada yer alan yorum ve tavsiyeler, yorum ve tavsiyede bulunanların kişisel görüşlerine dayanmaktadır. ' +
+  'Bu görüşler mali durumunuz ile risk ve getiri tercihlerinize uygun olmayabilir. ' +
+  'Bu nedenle, sadece burada yer alan bilgilere dayanılarak yatırım kararı verilmesi beklentilerinize uygun sonuçlar doğurmayabilir. ' +
+  'Gerek site üzerindeki, gerekse site için kullanılan kaynaklardaki hata ve eksikliklerden ve sitedeki bilgilerin kullanılması sonucunda yatırımcıların uğrayabilecekleri doğrudan ve/veya dolaylı zararlardan, kar yoksunluğundan, manevi zararlardan ve üçüncü kişilerin uğrayabileceği zararlardan dolayı bilgiotu.com sitesinin yöneticileri hiçbir şekilde sorumlu tutulamaz.';
+
+function decodeXml(value: string): string {
+  return value
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&#(\d+);/g, (_, code) => String.fromCodePoint(Number(code)))
+    .replace(/&#x([0-9a-f]+);/gi, (_, code) => String.fromCodePoint(parseInt(code, 16)))
+    .replace(/&amp;/g, '&')
+    .trim();
+}
+
+function parseRssItems(xml: string): FeedItem[] {
+  const items: FeedItem[] = [];
+  for (const match of xml.matchAll(/<item\b[^>]*>([\s\S]*?)<\/item>/gi)) {
+    const title = /<title>([\s\S]*?)<\/title>/i.exec(match[1])?.[1];
+    const href = /<link>([\s\S]*?)<\/link>/i.exec(match[1])?.[1];
+    if (title && href) items.push({ title: decodeXml(title), url: decodeXml(href) });
+  }
+  return items;
+}
+
+const [posts, categories, commentsByPost] = await Promise.all([
+  allPosts(),
+  categoryList(),
+  commentsByPostId(),
+]);
+const recentPosts = posts.slice(0, RECENT_POST_COUNT);
+
+// Recent comments: newest approved comments across published posts. The live
+// widget linked the commenter's website, but the public API never exposes
+// commenter contact data, so only the author name is shown.
+const postById = new Map(posts.map((post) => [post.id, post]));
+const recentComments = [...commentsByPost.values()]
+  .flat()
+  .filter((comment) => postById.has(comment.postId))
+  .sort((a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime())
+  .slice(0, RECENT_COMMENT_COUNT)
+  .map((comment) => ({ comment, post: postById.get(comment.postId)! }));
+
+// Eski Pano RSS block: fetched at build time like the WordPress RSS widget;
+// an unreachable feed hides the block instead of failing the build.
+let eskipanoPosts: FeedItem[] = [];
+try {
+  const response = await fetch(ESKIPANO_RSS_URL, {
+    signal: AbortSignal.timeout(4000),
+    headers: { accept: 'application/rss+xml, application/xml;q=0.9, */*;q=0.8' },
+  });
+  if (response.ok) {
+    eskipanoPosts = parseRssItems(await response.text()).slice(0, ESKIPANO_RSS_COUNT);
+  }
+} catch {
+  eskipanoPosts = [];
+}
+
+const visible = categories.filter((category) => category.publishedPostCount > 0);
+const titleOf = (category: PublicCategoryDto) => category.titleTr ?? category.slug;
+
+// The WordPress widget listed parents alphabetically with children indented
+// underneath, so the port keeps the same order and nesting.
+const parents = visible
+  .filter((category) => !category.parentSlug)
+  .sort((a, b) => titleOf(a).localeCompare(titleOf(b), 'tr'));
+
+const childrenByParent = new Map<string, PublicCategoryDto[]>();
+for (const category of visible) {
+  if (!category.parentSlug) continue;
+  const siblings = childrenByParent.get(category.parentSlug) ?? [];
+  siblings.push(category);
+  childrenByParent.set(category.parentSlug, siblings);
+}
+for (const siblings of childrenByParent.values()) {
+  siblings.sort((a, b) => titleOf(a).localeCompare(titleOf(b), 'tr'));
+}
+
+const options: { category: PublicCategoryDto; depth: number }[] = [];
+for (const parent of parents) {
+  options.push({ category: parent, depth: 0 });
+  for (const child of childrenByParent.get(parent.slug) ?? []) {
+    options.push({ category: child, depth: 1 });
+  }
+}
+// Children whose parent has no published posts would otherwise be dropped.
+const parentSlugs = new Set(parents.map((parent) => parent.slug));
+for (const category of visible) {
+  if (category.parentSlug && !parentSlugs.has(category.parentSlug)) {
+    options.push({ category, depth: 0 });
+  }
+}
+---
+
+<aside id="secondary" class="featured-sidebar widget-area">
+  <section id="block-son-yazilar" class="fbox swidgets-wrap widget widget_block">
+    <div class="wp-block-columns is-layout-flex">
+      <div class="wp-block-column is-layout-flow" style="flex-basis:100%">
+        <h3 class="wp-block-heading">Son Yazılar</h3>
+        <div class="wp-block-group">
+          <div class="wp-block-group__inner-container is-layout-flow">
+            <ul class="wp-block-latest-posts__list wp-block-latest-posts is-layout-flow">
+              {
+                recentPosts.map((post) => (
+                  <li>
+                    <a class="wp-block-latest-posts__post-title" href={`/${post.slug}/`}>
+                      {post.titleTr ?? post.slug}
+                    </a>
+                  </li>
+                ))
+              }
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="categories-2" class="fbox swidgets-wrap widget widget_categories">
+    <div class="swidget">
+      <div class="sidebar-title-border">
+        <h3 class="widget-title">Kategoriler</h3>
+      </div>
+    </div>
+    <form role="presentation">
+      <label class="screen-reader-text" for="cat">Kategoriler</label>
+      <select name="cat" id="cat" class="postform">
+        <option value="">Kategori seçin</option>
+        {options.map(({ category, depth }) => (
+          <option class={`level-${depth}`} value={`/kategori/${category.slug}/`}>
+            {titleOf(category)}
+          </option>
+        ))}
+      </select>
+    </form>
+  </section>
+
+  {
+    recentComments.length > 0 && (
+      <section id="recent-comments-4" class="fbox swidgets-wrap widget widget_recent_comments">
+        <div class="swidget">
+          <div class="sidebar-title-border">
+            <h3 class="widget-title">Yorumlar</h3>
+          </div>
+        </div>
+        <ul id="recentcomments">
+          {recentComments.map(({ comment, post }) => (
+            <li class="recentcomments">
+              <a href={`/${post.slug}/#yorum-${comment.id}`}>{post.titleTr ?? post.slug}</a>
+              {' '}için{' '}
+              <span class="comment-author-link">{comment.authorName}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
+    )
+  }
+
+  <section id="block-9" class="fbox swidgets-wrap widget widget_block">
+    <h3 class="widget-title">Sub Network Solutions</h3>
+    <ul class="sub-menu">
+      {
+        SUB_NETWORK_LINKS.map((link) => (
+          <li>
+            <a href={link.href}>{link.label}</a>
+          </li>
+        ))
+      }
+    </ul>
+  </section>
+
+  <section id="text-2" class="fbox swidgets-wrap widget widget_text">
+    <div class="swidget">
+      <div class="sidebar-title-border">
+        <h3 class="widget-title">Referans Linkleri</h3>
+      </div>
+    </div>
+    <div class="textwidget">
+      <ul>
+        <li>
+          <a href="https://www.binance.com/en/register?ref=CPNVQDZC" target="_blank" rel="noopener">
+            Binance – (%10 komisyon indirimli) Kripto Para Borsası
+          </a>
+        </li>
+        <li>
+          <a href="/referansli-linkler/" rel="noopener">
+            -&gt; Diğer Referanslı Linklerimiz
+          </a>
+        </li>
+      </ul>
+    </div>
+  </section>
+
+  {
+    eskipanoPosts.length > 0 && (
+      <section id="block-15" class="fbox swidgets-wrap widget widget_block widget_rss">
+        <ul class="wp-block-rss">
+          {eskipanoPosts.map((item) => (
+            <li class="wp-block-rss__item">
+              <div class="wp-block-rss__item-title">
+                <a href={item.url}>{item.title}</a>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </section>
+    )
+  }
+
+  <section id="block-10" class="fbox swidgets-wrap widget widget_block">
+    <ul class="sub-menu">
+      {
+        OTHER_LINKS.map((link) => (
+          <li>
+            <a target="_blank" rel="noopener" href={link.href}>
+              {link.label}
+            </a>
+          </li>
+        ))
+      }
+    </ul>
+  </section>
+
+  <section id="block-11" class="fbox swidgets-wrap widget widget_block">
+    <!-- Google AdSense (same publisher as the live site) -->
+    <script
+      is:inline
+      async
+      src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-6963315907881230"
+      crossorigin="anonymous"></script>
+    <!-- Auto Link Exchange badge (same snippet as the live sidebar) -->
+    <p>
+      <script is:inline src="https://sub.fyi/linkexchange/snippet.js?theme=3"></script>
+    </p>
+  </section>
+
+  <section id="block-14" class="fbox swidgets-wrap widget widget_block widget_text">
+    <p class="wp-block-paragraph">
+      <strong>YASAL UYARI:</strong><br />{LEGAL_NOTICE}
+    </p>
+  </section>
+</aside>

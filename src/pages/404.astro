@@ -1,21 +1,26 @@
 ---
 import Layout from '../layouts/Layout.astro';
+import { SITE_NAME } from '../lib/config';
 ---
 
 <Layout
-  title="Sayfa Bulunamadı — Bilgiotu"
+  title={`Sayfa Bulunamadı — ${SITE_NAME}`}
   description="Aradığınız sayfa taşınmış veya kaldırılmış olabilir."
   canonical="https://bilgiotu.com/404.html"
   robots="noindex,follow"
+  bodyClass="error404"
 >
-  <div class="not-found">
-    <p class="code">404</p>
-    <h1>Sayfa bulunamadı</h1>
-    <p>Aradığınız sayfa taşınmış veya kaldırılmış olabilir.</p>
-    <p>
-      <a href="/">Ana sayfaya dön</a>
-      ·
-      <a href="/arama/">Arama yap</a>
-    </p>
-  </div>
+  <section class="fbox no-results not-found">
+    <header class="page-header">
+      <h1 class="page-title">Sayfa bulunamadı</h1>
+    </header>
+    <div class="entry-content">
+      <p>Aradığınız sayfa taşınmış veya kaldırılmış olabilir.</p>
+      <p>
+        <a href="/">Ana sayfaya dön</a>
+        ·
+        <a href="/arama/">Arama yap</a>
+      </p>
+    </div>
+  </section>
 </Layout>

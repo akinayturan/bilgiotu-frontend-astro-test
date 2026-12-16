@@ -29,3 +29,21 @@ export const CLIENT_API_ORIGIN = trimSlash(
 
 /** Posts per archive page (matches the API default). */
 export const PER_PAGE = 15;
+
+/** Site title as used by the MinimalistBlogger port (WP option blogname). */
+export const SITE_NAME = 'Bilgi Otu';
+
+/** Site tagline (WP option blogdescription). */
+export const SITE_TAGLINE = 'Bilgi Paylaştıkça Çoğalır';
+
+/**
+ * Header menu. Mirrors the live WP menu (Başlangıç + Reklam + Referanslı
+ * Linkler); "Arama" is added because the Astro port exposes client-side
+ * search at /arama/ while the WP site used the default ?s= query.
+ */
+export const SITE_MENU: { label: string; href: string }[] = [
+  { label: 'Başlangıç', href: '/' },
+  { label: 'Reklam', href: '/reklam/' },
+  { label: 'Referanslı Linkler', href: '/referansli-linkler/' },
+  { label: 'Arama', href: '/arama/' },
+];

@@ -3,7 +3,7 @@ import Layout from '../../layouts/Layout.astro';
 import PostCard from '../../components/PostCard.astro';
 import Pagination from '../../components/Pagination.astro';
 import { allPosts } from '../../lib/api';
-import { PER_PAGE } from '../../lib/config';
+import { PER_PAGE, SITE_NAME } from '../../lib/config';
 import { canonicalUrl } from '../../lib/seo';
 
 export async function getStaticPaths() {
@@ -18,22 +18,23 @@ export async function getStaticPaths() {
 }
 
 const page = Number(Astro.params.page);
-const posts = (await allPosts()).slice((page - 1) * PER_PAGE, page * PER_PAGE);
-const total = (await allPosts()).length;
-const pageCount = Math.ceil(total / PER_PAGE);
+const all = await allPosts();
+const posts = all.slice((page - 1) * PER_PAGE, page * PER_PAGE);
+const pageCount = Math.ceil(all.length / PER_PAGE);
 ---
 
 <Layout
-  title={`Sayfa ${page} — Bilgiotu`}
-  description={`Bilgiotu yazı arşivi, ${page}. sayfa.`}
+  title={`Sayfa ${page} — ${SITE_NAME}`}
+  description={`Bilgi Otu yazı arşivi, ${page}. sayfa.`}
   canonical={canonicalUrl(`/sayfa/${page}/`)}
+  bodyClass="home archive paged hfeed"
 >
-  <h1 class="page-title">Arşiv — Sayfa {page}</h1>
-  <p class="page-subtitle">Tüm yazılar ({total} kayıtlı).</p>
+  <header class="page-header fbox">
+    <h1 class="page-title">Arşiv — Sayfa {page}</h1>
+    <p class="taxonomy-description">Tüm yazılar ({all.length} kayıtlı).</p>
+  </header>
 
-  <ul class="post-list">
-    {posts.map((post) => <PostCard post={post} />)}
-  </ul>
+  {posts.map((post) => <PostCard post={post} />)}
 
   <Pagination currentPage={page} {pageCount} basePath="/" />
 </Layout>

@@ -6,6 +6,11 @@ interface Props {
   basePath: string;
 }
 
+/**
+ * MinimalistBlogger pagination markup: a centered <ul class="page-numbers">
+ * with the active page as a span, "…" as .dots and prev/next links as
+ * .prev/.next (the theme only shows those two below 700px).
+ */
 const { currentPage, pageCount, basePath } = Astro.props;
 if (pageCount <= 1) return null;
 
@@ -28,32 +33,46 @@ for (const page of pages) {
 }
 ---
 
-<nav class="pagination" aria-label="Sayfalar">
-  {
-    currentPage > 1 ? (
-      <a href={pageUrl(currentPage - 1)} rel="prev">
-        ← Önceki
-      </a>
-    ) : (
-      <span class="disabled" aria-hidden="true">← Önceki</span>
-    )
-  }
-  {withGaps.map((page) =>
-    page === '…' ? (
-      <span class="disabled">…</span>
-    ) : page === currentPage ? (
-      <span class="current" aria-current="page">{page}</span>
-    ) : (
-      <a href={pageUrl(page)}>{page}</a>
-    ),
-  )}
-  {
-    currentPage < pageCount ? (
-      <a href={pageUrl(currentPage + 1)} rel="next">
-        Sonraki →
-      </a>
-    ) : (
-      <span class="disabled" aria-hidden="true">Sonraki →</span>
-    )
-  }
-</nav>
+<div class="text-center">
+  <ul class="page-numbers">
+    {
+      currentPage > 1 && (
+        <li>
+          <a class="prev page-numbers" href={pageUrl(currentPage - 1)} rel="prev">
+            Önceki
+          </a>
+        </li>
+      )
+    }
+    {
+      withGaps.map((page) =>
+        page === '…' ? (
+          <li>
+            <span class="page-numbers dots">…</span>
+          </li>
+        ) : page === currentPage ? (
+          <li>
+            <span aria-current="page" class="page-numbers current">
+              {page}
+            </span>
+          </li>
+        ) : (
+          <li>
+            <a class="page-numbers" href={pageUrl(page)}>
+              {page}
+            </a>
+          </li>
+        ),
+      )
+    }
+    {
+      currentPage < pageCount && (
+        <li>
+          <a class="next page-numbers" href={pageUrl(currentPage + 1)} rel="next">
+            Sonraki
+          </a>
+        </li>
+      )
+    }
+  </ul>
+</div>

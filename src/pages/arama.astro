@@ -1,24 +1,34 @@
 ---
 import Layout from '../layouts/Layout.astro';
 import { canonicalUrl } from '../lib/seo';
-import { CLIENT_API_ORIGIN, SITE_KEY } from '../lib/config';
+import { CLIENT_API_ORIGIN, SITE_KEY, SITE_NAME } from '../lib/config';
 ---
 
 <Layout
-  title="Arama — Bilgiotu"
-  description="Bilgiotu yazıları içinde arama yapın."
+  title={`Arama — ${SITE_NAME}`}
+  description="Bilgi Otu yazıları içinde arama yapın."
   canonical={canonicalUrl('/arama/')}
+  bodyClass="search archive"
 >
-  <h1 class="page-title">Arama</h1>
-  <p class="page-subtitle">Yazılar içinde başlık ve içerik araması.</p>
+  <header class="page-header fbox">
+    <h1 class="page-title">Arama</h1>
+    <p class="taxonomy-description">Yazılar içinde başlık ve içerik araması.</p>
+  </header>
 
   <form class="search-form" id="search-form" role="search">
-    <input type="search" id="search-input" name="q" placeholder="Aramak için yazın…" aria-label="Arama terimi" />
-    <button type="submit">Ara</button>
+    <label class="screen-reader-text" for="search-input">Arama terimi</label>
+    <input
+      type="search"
+      class="search-field"
+      id="search-input"
+      name="q"
+      placeholder="Aramak için yazın…"
+    />
+    <input type="submit" class="search-submit" value="Ara" />
   </form>
 
   <p class="search-status" id="search-status" aria-live="polite"></p>
-  <ul class="post-list" id="search-results"></ul>
+  <div id="search-results"></div>
 
   <script define:vars={{ apiOrigin: CLIENT_API_ORIGIN, siteKey: SITE_KEY }}>
     const form = document.getElementById('search-form');
@@ -34,14 +44,22 @@ import { CLIENT_API_ORIGIN, SITE_KEY } from '../lib/config';
         .replace(/"/g, '&quot;');
     }
 
+    // Same markup as the server-rendered blog list cards (PostCard.astro).
     function card(post) {
-      const date = post.publishedAt
-        ? new Date(post.publishedAt).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' })
-        : '';
+      const url = `/${encodeURIComponent(post.slug)}/`;
       const title = escapeHtml(post.titleTr || post.slug);
+      const date = post.publishedAt
+        ? new Date(post.publishedAt).toLocaleDateString('tr-TR', {
+            day: 'numeric',
+            month: 'long',
+            year: 'numeric',
+          })
+        : '';
       const summary = post.subtitleTr ? `<p>${escapeHtml(post.subtitleTr)}</p>` : '';
-      const time = date ? `<time>${escapeHtml(date)}</time>` : '';
-      return `<li class="post-card"><div class="body"><h3><a href="/${encodeURIComponent(post.slug)}/">${title}</a></h3>${summary}<div class="meta">${time}</div></div></li>`;
+      const meta = date
+        ? `<div class="entry-meta"><div class="blog-data-wrapper"><div class="post-data-divider"></div><div class="post-data-positioning"><div class="post-data-text"><span class="posted-on"><time class="entry-date published">${escapeHtml(date)}</time></span></div></div></div></div>`
+        : '';
+      return `<article class="posts-entry fbox blogposts-list post type-post status-publish format-standard hentry"><header class="entry-header"><h2 class="entry-title"><a href="${url}">${title}</a></h2>${meta}</header><div class="entry-content">${summary}<div class="text-center"><a class="blogpost-button" href="${url}">Devamını oku</a></div></div></article>`;
     }
 
     async function runSearch(query) {

@@ -3,7 +3,7 @@ import Layout from '../../../../layouts/Layout.astro';
 import PostCard from '../../../../components/PostCard.astro';
 import Pagination from '../../../../components/Pagination.astro';
 import { fetchPosts, tagList } from '../../../../lib/api';
-import { PER_PAGE } from '../../../../lib/config';
+import { PER_PAGE, SITE_NAME } from '../../../../lib/config';
 import { canonicalUrl } from '../../../../lib/seo';
 import type { PublicTagDto } from '../../../../lib/types';
 
@@ -26,16 +26,17 @@ const result = await fetchPosts({ tag: tag.slug, itemPerPage: PER_PAGE, page });
 ---
 
 <Layout
-  title={`#${tag.name} — Sayfa ${page} — Bilgiotu`}
+  title={`#${tag.name} — Sayfa ${page} — ${SITE_NAME}`}
   description={`#${tag.name} etiketli yazılar, ${page}. sayfa.`}
   canonical={canonicalUrl(`/etiket/${tag.slug}/sayfa/${page}/`)}
   robots="noindex,follow"
+  bodyClass="archive tag paged"
 >
-  <h1 class="page-title">#{tag.name} — Sayfa {page}</h1>
+  <header class="page-header fbox">
+    <h1 class="page-title">#{tag.name} — Sayfa {page}</h1>
+  </header>
 
-  <ul class="post-list">
-    {result.data.map((post) => <PostCard post={post} />)}
-  </ul>
+  {result.data.map((post) => <PostCard post={post} />)}
 
   <Pagination currentPage={page} pageCount={result.pageCount} basePath={`/etiket/${tag.slug}/`} />
 </Layout>

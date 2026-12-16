@@ -6,31 +6,74 @@ interface Props {
   post: PostDto;
 }
 
+/**
+ * Blog list entry markup from MinimalistBlogger's content.php:
+ * article.posts-entry.fbox.blogposts-list with featured thumbnail, centered
+ * title, the divider-line meta row and the black "Read more" button.
+ */
 const { post } = Astro.props;
 const url = `/${post.slug}/`;
 const title = post.titleTr ?? post.slug;
 const image = featuredImageUrl(post);
 const summary = post.subtitleTr ?? plainText(post.contentTr, 180);
+
+const classes = [
+  'posts-entry',
+  'fbox',
+  'blogposts-list',
+  `post-${post.id}`,
+  'post',
+  'type-post',
+  'status-publish',
+  'format-standard',
+  image ? 'has-post-thumbnail' : null,
+  'hentry',
+  ...post.categories.map((category) => `category-${category.slug}`),
+  ...post.tags.map((tag) => `tag-${tag.slug}`),
+]
+  .filter(Boolean)
+  .join(' ');
 ---
 
-<li class="post-card">
+<article id={`post-${post.id}`} class={classes}>
   {
     image && (
-      <a class="thumb" href={url} tabindex="-1" aria-hidden="true">
-        <img src={image} alt="" loading="lazy" decoding="async" />
-      </a>
+      <div class="featured-thumbnail">
+        <a href={url}>
+          <img src={image} alt={title} loading="lazy" decoding="async" />
+        </a>
+      </div>
     )
   }
-  <div class="body">
-    <h3>
+  <header class="entry-header">
+    <h2 class="entry-title">
       <a href={url}>{title}</a>
-    </h3>
+    </h2>
+    {
+      post.publishedAt && (
+        <div class="entry-meta">
+          <div class="blog-data-wrapper">
+            <div class="post-data-divider"></div>
+            <div class="post-data-positioning">
+              <div class="post-data-text">
+                <span class="posted-on">
+                  <a href={url} rel="bookmark">
+                    <time class="entry-date published" datetime={post.publishedAt}>
+                      {formatDate(post.publishedAt)}
+                    </time>
+                  </a>
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+      )
+    }
+  </header>
+  <div class="entry-content">
     {summary && <p>{summary}</p>}
-    <div class="meta">
-      {post.publishedAt && <time datetime={post.publishedAt}>{formatDate(post.publishedAt)}</time>}
-      {post.categories.slice(0, 2).map((category) => (
-        <a href={`/kategori/${category.slug}/`}>{category.titleTr ?? category.slug}</a>
-      ))}
+    <div class="text-center">
+      <a class="blogpost-button" href={url}>Devamını oku</a>
     </div>
   </div>
-</li>
+</article>
