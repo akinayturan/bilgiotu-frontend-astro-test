@@ -83,7 +83,7 @@ A failed build can remove `dist/`. GitHub Actions keeps the live release in a se
 
 ## GitHub Actions releases
 
-`npm test` builds against a local fixture API and checks representative routes, canonical URLs, feeds, sitemap exclusions, and build failure when content is unavailable. The workflow runs that test on pull requests, pushes to `main`, and version tags.
+`npm test` builds against a local fixture API and checks representative routes, canonical URLs, feeds, sitemap exclusions, and build failure when content is unavailable. The workflow runs that test on pull requests and version tag pushes, and can be started manually. Pushing `main` together with a release tag triggers only the tag run.
 
 Before enabling production deployment, register and import Bilgiotu on the production API. Configure Nginx and TLS on the target and give the deployment user write access to `/home/autopress`. Keep persistent media outside the release directories.
 
