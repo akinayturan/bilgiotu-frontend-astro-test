@@ -1,6 +1,7 @@
 ---
 import { allPosts, categoryList, commentsByPostId } from '../lib/api';
 import type { PublicCategoryDto } from '../lib/types';
+import { eskipanoFeed } from '../lib/eskipano-feed';
 
 /**
  * Mirrors the MinimalistBlogger sidebar (aside#secondary) of the live
@@ -13,14 +14,6 @@ import type { PublicCategoryDto } from '../lib/types';
  */
 const RECENT_POST_COUNT = 5;
 const RECENT_COMMENT_COUNT = 5;
-const ESKIPANO_RSS_URL = 'https://eskipano.com/rss.xml';
-const ESKIPANO_RSS_COUNT = 10;
-
-interface FeedItem {
-  title: string;
-  url: string;
-}
-
 const SUB_NETWORK_LINKS = [
   { label: 'Sub Network Solutions', href: 'https://sub.fyi/' },
   { label: 'Auto Surf', href: 'https://sub.fyi/autosurf/' },
@@ -50,33 +43,11 @@ const LEGAL_NOTICE =
   'Bu nedenle, sadece burada yer alan bilgilere dayanılarak yatırım kararı verilmesi beklentilerinize uygun sonuçlar doğurmayabilir. ' +
   'Gerek site üzerindeki, gerekse site için kullanılan kaynaklardaki hata ve eksikliklerden ve sitedeki bilgilerin kullanılması sonucunda yatırımcıların uğrayabilecekleri doğrudan ve/veya dolaylı zararlardan, kar yoksunluğundan, manevi zararlardan ve üçüncü kişilerin uğrayabileceği zararlardan dolayı bilgiotu.com sitesinin yöneticileri hiçbir şekilde sorumlu tutulamaz.';
 
-function decodeXml(value: string): string {
-  return value
-    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&apos;/g, "'")
-    .replace(/&#(\d+);/g, (_, code) => String.fromCodePoint(Number(code)))
-    .replace(/&#x([0-9a-f]+);/gi, (_, code) => String.fromCodePoint(parseInt(code, 16)))
-    .replace(/&amp;/g, '&')
-    .trim();
-}
-
-function parseRssItems(xml: string): FeedItem[] {
-  const items: FeedItem[] = [];
-  for (const match of xml.matchAll(/<item\b[^>]*>([\s\S]*?)<\/item>/gi)) {
-    const title = /<title>([\s\S]*?)<\/title>/i.exec(match[1])?.[1];
-    const href = /<link>([\s\S]*?)<\/link>/i.exec(match[1])?.[1];
-    if (title && href) items.push({ title: decodeXml(title), url: decodeXml(href) });
-  }
-  return items;
-}
-
-const [posts, categories, commentsByPost] = await Promise.all([
+const [posts, categories, commentsByPost, eskipanoPosts] = await Promise.all([
   allPosts(),
   categoryList(),
   commentsByPostId(),
+  eskipanoFeed(),
 ]);
 const recentPosts = posts.slice(0, RECENT_POST_COUNT);
 
@@ -90,21 +61,6 @@ const recentComments = [...commentsByPost.values()]
   .sort((a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime())
   .slice(0, RECENT_COMMENT_COUNT)
   .map((comment) => ({ comment, post: postById.get(comment.postId)! }));
-
-// Eski Pano RSS block: fetched at build time like the WordPress RSS widget;
-// an unreachable feed hides the block instead of failing the build.
-let eskipanoPosts: FeedItem[] = [];
-try {
-  const response = await fetch(ESKIPANO_RSS_URL, {
-    signal: AbortSignal.timeout(4000),
-    headers: { accept: 'application/rss+xml, application/xml;q=0.9, */*;q=0.8' },
-  });
-  if (response.ok) {
-    eskipanoPosts = parseRssItems(await response.text()).slice(0, ESKIPANO_RSS_COUNT);
-  }
-} catch {
-  eskipanoPosts = [];
-}
 
 const visible = categories.filter((category) => category.publishedPostCount > 0);
 const titleOf = (category: PublicCategoryDto) => category.titleTr ?? category.slug;
