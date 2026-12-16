@@ -12,7 +12,8 @@ unexpected_entry="$(find "$source_dir" ! -type f ! -type d -print -quit)"
 test -z "$unexpected_entry"
 stage="$(mktemp -d "$public_root/releases/.stage.XXXXXX")"
 next="$public_root/.current-$release_name"
-trap 'rm -rf -- "$stage"; rm -f -- "$next"' EXIT
+previous_next="$public_root/.previous-$release_name"
+trap 'rm -rf -- "$stage"; rm -f -- "$next" "$previous_next"' EXIT
 
 cp -R -- "$source_dir/." "$stage/"
 for file in index.html 404.html sitemap.xml robots.txt rss.xml; do
@@ -20,6 +21,17 @@ for file in index.html 404.html sitemap.xml robots.txt rss.xml; do
 done
 chmod -R a+rX "$stage"
 mv -T -- "$stage" "$release_dir"
+if [[ -L "$public_root/current" ]]; then
+    current="$(readlink -f -- "$public_root/current")"
+    current_name="$(basename "$current")"
+    [[ "$current" == "$public_root/releases/$current_name" && -d "$current" ]]
+    [[ "$current_name" =~ ^bilgiotu-frontend-v[0-9]+\.[0-9]+\.[0-9]+-[0-9]+-[0-9]+$ ]]
+    # Re-running a tag can replace its build without displacing the previous version.
+    if [[ "${current_name%-*-*}" != "${release_name%-*-*}" ]]; then
+        ln -s "$current" "$previous_next"
+        mv -Tf -- "$previous_next" "$public_root/previous"
+    fi
+fi
 ln -s "$release_dir" "$next"
 mv -Tf -- "$next" "$public_root/current"
 printf 'Published %s\n' "$release_dir"

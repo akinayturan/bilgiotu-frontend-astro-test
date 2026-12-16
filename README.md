@@ -91,7 +91,7 @@ Set repository variables `BILGIOTU_API_ORIGIN`, `BILGIOTU_PUBLIC_API_ORIGIN`, `B
 
 Push a tag matching the package version, such as `v0.1.0`. Tags pushed before deployment is enabled run tests only. Once configured, dispatch the workflow against the existing tag using `gh workflow run deploy.yml --ref v0.1.0`.
 
-A successful deployment stages the tagged build under `/home/autopress` and promotes it to a versioned directory under `/var/www/bilgiotu/published/releases`. Nginx follows `/var/www/bilgiotu/published/current`. Install `scripts/promote-release.sh` as `/home/autopress/.ssh/bilgiotu-promote-release` and give the deploy account ownership of the dedicated `published` directory. The SSH deployment hook calls the installer and promotion script in sequence. To roll back, set `previous_release` to the full path of an existing release under the public releases directory and run on the server:
+A successful deployment stages the tagged build under `/home/autopress` and promotes it to a versioned directory under `/var/www/bilgiotu/published/releases`. Nginx follows `/var/www/bilgiotu/published/current`. Install `scripts/promote-release.sh` and `scripts/prune-releases.sh` as `/home/autopress/.ssh/bilgiotu-promote-release` and `/home/autopress/.ssh/bilgiotu-prune-releases`, and give the deploy account ownership of the dedicated `published` directory. The installer promotes the new build and then retains only the active release and the previous distinct version under both roots. To roll back, set `previous_release` to the target of `/var/www/bilgiotu/published/previous` and run on the server:
 
 ```sh
 ln -s "$previous_release" /var/www/bilgiotu/published/.rollback &&

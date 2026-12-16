@@ -8,6 +8,8 @@ attempt="$3"
 [[ "$run_id" =~ ^[0-9]+$ && "$attempt" =~ ^[0-9]+$ ]]
 
 root=/home/autopress
+exec 9>"$root/.bilgiotu-deploy.lock"
+flock 9
 release="$root/bilgiotu-frontend-$tag-$run_id-$attempt"
 next="$root/.bilgiotu-frontend-$run_id-$attempt"
 mkdir "$release"
@@ -23,3 +25,4 @@ bash "$root/.ssh/bilgiotu-promote-release" "$(basename "$release")"
 ln -s "$release" "$next"
 mv -Tf "$next" "$root/bilgiotu-frontend"
 printf 'Activated %s\n' "$release"
+bash "$root/.ssh/bilgiotu-prune-releases"
