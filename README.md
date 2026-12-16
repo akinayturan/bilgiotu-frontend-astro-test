@@ -47,7 +47,7 @@ Serve the contents of `dist/` from the publication directory.
 server {
     listen 443 ssl http2;
     server_name bilgiotu.com;
-    root /home/autopress/bilgiotu-frontend;  # atomic release target
+    root /var/www/bilgiotu/published/current;  # atomic release target
     index index.html;
 
     # WordPress permalink convention with trailing slashes.
@@ -91,11 +91,11 @@ Set repository variables `BILGIOTU_API_ORIGIN`, `BILGIOTU_PUBLIC_API_ORIGIN`, `B
 
 Push a tag matching the package version, such as `v0.1.0`. Tags pushed before deployment is enabled run tests only. Once configured, dispatch the workflow against the existing tag using `gh workflow run deploy.yml --ref v0.1.0`.
 
-A successful deployment switches `/home/autopress/bilgiotu-frontend` to a versioned `bilgiotu-frontend-v*` directory under `/home/autopress`. To roll back, set `previous_release` to the full path of an existing Bilgiotu release and run on the server:
+A successful deployment stages the tagged build under `/home/autopress` and promotes it to a versioned directory under `/var/www/bilgiotu/published/releases`. Nginx follows `/var/www/bilgiotu/published/current`. Install `scripts/promote-release.sh` as `/home/autopress/.ssh/bilgiotu-promote-release` and give the deploy account ownership of the dedicated `published` directory. The SSH deployment hook calls the installer and promotion script in sequence. To roll back, set `previous_release` to the full path of an existing release under the public releases directory and run on the server:
 
 ```sh
-ln -s "$previous_release" /home/autopress/.bilgiotu-frontend-rollback &&
-  mv -Tf /home/autopress/.bilgiotu-frontend-rollback /home/autopress/bilgiotu-frontend
+ln -s "$previous_release" /var/www/bilgiotu/published/.rollback &&
+  mv -Tf /var/www/bilgiotu/published/.rollback /var/www/bilgiotu/published/current
 ```
 
 ## Rebuild after publication

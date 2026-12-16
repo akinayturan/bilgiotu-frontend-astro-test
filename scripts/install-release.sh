@@ -19,6 +19,7 @@ for file in index.html 404.html sitemap.xml robots.txt rss.xml; do
 done
 chmod -R a+rX "$release"
 
+bash "$root/.ssh/bilgiotu-promote-release" "$(basename "$release")"
 ln -s "$release" "$next"
 mv -Tf "$next" "$root/bilgiotu-frontend"
 printf 'Activated %s\n' "$release"
