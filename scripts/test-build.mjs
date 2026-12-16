@@ -28,6 +28,25 @@ const page = {
   seoMetadata: [{ id: 1, languageCode: 'tr', robots: 'noindex,follow' }],
 };
 const paginate = (data) => ({ data, currentPage: 1, pageCount: 1, itemCount: data.length });
+// The public comments contract already serves plain text (the API strips HTML).
+const comment = {
+  id: 101,
+  postId: 1,
+  postSlug: 'eski-yazi',
+  parentCommentId: null,
+  authorName: 'Ahmet',
+  content: 'Harika yazı!\nİkinci satır, 1 < 2 & 3 > 2',
+  publishedAt: '2020-02-01T10:00:00Z',
+};
+const reply = {
+  id: 102,
+  postId: 1,
+  postSlug: 'eski-yazi',
+  parentCommentId: 101,
+  authorName: 'Ayşe',
+  content: 'Katılıyorum.',
+  publishedAt: '2020-02-02T10:00:00Z',
+};
 let available = true;
 const api = createServer((request, response) => {
   const path = new URL(request.url, 'http://localhost').pathname;
@@ -37,6 +56,7 @@ const api = createServer((request, response) => {
     '/api/sites/bilgiotu/pages/by': page,
     '/api/sites/bilgiotu/categories': [category],
     '/api/sites/bilgiotu/tags': [],
+    '/api/sites/bilgiotu/comments': paginate([comment, reply]),
   }[path];
 
   response.writeHead(available && data ? 200 : 404, { 'content-type': 'application/json' });
@@ -73,6 +93,9 @@ try {
   const article = await read('eski-yazi/index.html');
   assert.match(article, /Örnek yazı içeriği/);
   assert.match(article, /rel="canonical" href="https:\/\/bilgiotu\.com\/eski-yazi\//);
+  assert.match(article, /Yorumlar \(2\)/);
+  assert.match(article, /Harika yazı!<br \/>İkinci satır, 1 &lt; 2 &amp; 3 &gt; 2/);
+  assert.match(article, /class="comment-replies"[\s\S]*Katılıyorum\./);
   assert.match(await read('baskent/index.html'), /noindex,follow/);
   assert.match(await read('kategori/teknoloji/index.html'), /eski-yazi/);
   const sitemap = await read('sitemap.xml');

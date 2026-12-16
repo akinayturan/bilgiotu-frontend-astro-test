@@ -85,3 +85,17 @@ export interface Pagination<T> {
   itemCount: number;
   data: T[];
 }
+
+/**
+ * An approved comment on a published post (GET /api/sites/{siteKey}/comments).
+ * The API never returns email/IP and already strips HTML from `content`.
+ */
+export interface PublicCommentDto {
+  id: number;
+  postId: number;
+  postSlug: string;
+  parentCommentId?: number | null;
+  authorName: string;
+  content: string;
+  publishedAt: string;
+}

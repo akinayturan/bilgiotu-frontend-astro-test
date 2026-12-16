@@ -1,6 +1,8 @@
 ---
 import Layout from '../layouts/Layout.astro';
-import { allPosts, pages } from '../lib/api';
+import CommentThread from '../components/CommentThread.astro';
+import { allPosts, commentsByPostId, pages } from '../lib/api';
+import { buildCommentTree } from '../lib/comments';
 import type { PageDto, PostDto } from '../lib/types';
 import {
   canonicalUrl,
@@ -65,6 +67,8 @@ const jsonLd = type === 'post'
   : null;
 
 const bodyHtml = renderContent(data.contentTr);
+const comments = type === 'post' ? (await commentsByPostId()).get(data.id) ?? [] : [];
+const commentTree = buildCommentTree(comments);
 const modifiedLabel =
   data.updatedAt && data.publishedAt &&
   new Date(data.updatedAt).getTime() - new Date(data.publishedAt).getTime() > 86_400_000
@@ -112,5 +116,20 @@ const modifiedLabel =
         </div>
       </footer>
     )}
+    {commentTree.length > 0 && (
+    <section class="comments-area" aria-labelledby="comments-heading">
+      <h2 id="comments-heading">Yorumlar ({comments.length})</h2>
+      <CommentThread nodes={commentTree} />
+    </section>
+  )}
   </article>
 </Layout>
+
+<style>
+  .comments-area { margin-block-start: 2rem; }
+  .comments-area :global(.comment) { margin-block: 1rem; padding-block-start: .75rem; border-block-start: 1px solid currentColor; }
+  .comments-area :global(.comment-head) { display: flex; flex-wrap: wrap; gap: .5rem; align-items: baseline; }
+  .comments-area :global(.comment-author) { font-weight: 700; }
+  .comments-area :global(.comment-body) { overflow-wrap: anywhere; }
+  .comments-area :global(.comment-replies) { margin-inline-start: clamp(.5rem, 2vw, 1.25rem); }
+</style>

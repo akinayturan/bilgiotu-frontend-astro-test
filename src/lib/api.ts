@@ -1,5 +1,12 @@
 import { API_ORIGIN, SITE_KEY } from './config';
-import type { PageDto, Pagination, PostDto, PublicCategoryDto, PublicTagDto } from './types';
+import type {
+  PageDto,
+  Pagination,
+  PostDto,
+  PublicCategoryDto,
+  PublicCommentDto,
+  PublicTagDto,
+} from './types';
 
 const BASE = `${API_ORIGIN}/api/sites/${encodeURIComponent(SITE_KEY)}`;
 
@@ -114,4 +121,31 @@ let tags: Promise<PublicTagDto[]> | null = null;
 export function tagList(): Promise<PublicTagDto[]> {
   tags ??= fetchTags();
   return tags;
+}
+
+// ---------------------------------------------------------------------------
+// Comments
+// ---------------------------------------------------------------------------
+
+let commentsByPost: Promise<Map<number, PublicCommentDto[]>> | null = null;
+
+/**
+ * All publicly visible comments of the site (approved, type "comment", on
+ * published posts) grouped by post id, oldest first. An empty result is fine
+ * (a site may have no comments); an API error still fails the build.
+ */
+export function commentsByPostId(): Promise<Map<number, PublicCommentDto[]>> {
+  commentsByPost ??= fetchJson<Pagination<PublicCommentDto>>('/comments?itemPerPage=-1').then((page) => {
+    const grouped = new Map<number, PublicCommentDto[]>();
+    for (const comment of page.data) {
+      const list = grouped.get(comment.postId);
+      if (list) {
+        list.push(comment);
+      } else {
+        grouped.set(comment.postId, [comment]);
+      }
+    }
+    return grouped;
+  });
+  return commentsByPost;
 }
